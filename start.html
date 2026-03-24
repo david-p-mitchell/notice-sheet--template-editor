@@ -2,509 +2,679 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Notice Sheet Editor</title>
+<script src="https://cdn.jsdelivr.net/npm/vue@3.4.21/dist/vue.global.prod.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,400&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        forest: { 50:'#f0f5f0', 100:'#d6e8d6', 300:'#7ab07a', 600:'#2c6b2c', 800:'#1a421a' },
+        parch:  { 50:'#faf9f6', 100:'#f2efe8', 200:'#e8e3d8' },
+      },
+      fontFamily: {
+        display: ['"Playfair Display"', 'Georgia', 'serif'],
+        body:    ['"Crimson Pro"', 'Georgia', 'serif'],
+        ui:      ['system-ui', '-apple-system', 'sans-serif'],
+      }
+    }
+  }
+}
+</script>
 <style>
-/* ===== BASE ===== */
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-body{font-family:system-ui,-apple-system,sans-serif;font-size:13px;background:#1e1e1e;color:#ddd;display:flex;height:100vh;overflow:hidden}
+html, body { height: 100%; overflow: hidden; }
 
-/* ===== EDITOR SIDEBAR ===== */
-#editor{width:370px;min-width:370px;background:#252525;border-right:1px solid #333;display:flex;flex-direction:column;overflow:hidden}
-#ed-header{padding:12px 16px 8px;border-bottom:1px solid #333;flex-shrink:0}
-#ed-header h1{font-size:13px;font-weight:600;color:#fff}
-#ed-header p{font-size:11px;color:#777;margin-top:2px}
-#ed-tabs{display:flex;border-bottom:1px solid #333;flex-shrink:0}
-.tbtn{flex:1;padding:7px 2px;background:none;border:none;color:#777;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;border-bottom:2px solid transparent}
-.tbtn.on{color:#7cb87c;border-bottom-color:#7cb87c}
-.tbtn:hover:not(.on){color:#bbb}
-#ed-body{flex:1;overflow-y:auto;padding:12px 14px}
-.tp{display:none}.tp.on{display:block}
-.fg{margin-bottom:12px}
-.fg label{display:block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#777;margin-bottom:3px}
-.fg input,.fg textarea{width:100%;background:#1a1a1a;border:1px solid #383838;color:#eee;padding:5px 8px;border-radius:4px;font-size:12px;font-family:system-ui,sans-serif;outline:none}
-.fg input:focus,.fg textarea:focus{border-color:#7cb87c}
-.fg textarea{resize:vertical;min-height:58px;line-height:1.45}
+/* scrollbar styling */
+.sidebar-scroll::-webkit-scrollbar { width: 5px; }
+.sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
+.sidebar-scroll::-webkit-scrollbar-thumb { background: #3a3a3a; border-radius: 3px; }
 
-/* day blocks */
-.dblock{background:#1a1a1a;border:1px solid #383838;border-radius:5px;margin-bottom:8px;overflow:hidden}
-.dhead{display:flex;align-items:center;gap:7px;padding:6px 9px;background:#2a2a2a;border-bottom:1px solid #383838}
-.dhead input{flex:1;background:#1a1a1a;border:1px solid #383838;color:#fff;padding:4px 7px;border-radius:3px;font-size:11px;font-weight:600;font-family:system-ui,sans-serif;outline:none}
-.dhead input:focus{border-color:#7cb87c}
-.devents{padding:5px 7px 7px}
-.erow{display:grid;grid-template-columns:65px 1fr 20px;gap:4px;margin-bottom:3px;align-items:center}
-.erow input{background:#222;border:1px solid #383838;color:#eee;padding:3px 6px;border-radius:3px;font-size:11px;font-family:system-ui,sans-serif;outline:none;width:100%}
-.erow input:focus{border-color:#7cb87c}
-.xbtn{width:20px;height:20px;background:none;border:1px solid #444;border-radius:3px;color:#777;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;font-family:system-ui,sans-serif}
-.xbtn:hover{background:#b04040;border-color:#b04040;color:#fff}
-.addev{width:100%;padding:3px;background:none;border:1px dashed #383838;border-radius:3px;color:#555;font-size:11px;cursor:pointer;margin-top:2px}
-.addev:hover{border-color:#7cb87c;color:#7cb87c}
-.addday{width:100%;padding:7px;background:none;border:1px dashed #444;border-radius:5px;color:#555;font-size:12px;cursor:pointer;margin-top:2px}
-.addday:hover{border-color:#7cb87c;color:#7cb87c}
-.rmbtn{padding:2px 6px;background:none;border:1px solid #444;border-radius:3px;color:#777;font-size:10px;cursor:pointer;flex-shrink:0}
-.rmbtn:hover{background:#b04040;border-color:#b04040;color:#fff}
-.nbe{background:#1a1a1a;border:1px solid #383838;border-radius:5px;padding:9px;margin-bottom:8px}
-.nbeh{display:flex;align-items:center;gap:7px;margin-bottom:7px}
-.nbel{flex:1;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#777}
+/* sheet preview fonts */
+.sheet-font-display { font-family: 'Playfair Display', Georgia, serif; }
+.sheet-font-body    { font-family: 'Crimson Pro', Georgia, serif; }
 
-/* footer buttons */
-#ed-foot{padding:10px 14px;border-top:1px solid #333;display:flex;gap:7px;flex-shrink:0}
-.fbtn{flex:1;padding:8px;border:none;border-radius:5px;font-size:11px;font-weight:700;cursor:pointer}
-.fbtn-print{background:#3a6e3a;color:#fff}
-.fbtn-print:hover{background:#4a8e4a}
-.fbtn-word{background:#1f4e79;color:#fff}
-.fbtn-word:hover{background:#2a6aa0}
-#word-status{font-size:10px;color:#888;text-align:center;padding:3px 0 0;flex-basis:100%}
-
-/* ===== PREVIEW ===== */
-#preview{flex:1;background:#404040;overflow:auto;display:flex;align-items:center;justify-content:center;padding:16px}
-
-/* ===== A4 LANDSCAPE SHEET (screen) ===== */
-/* 297mm × 210mm — we render at 96dpi scale in px then scale down to fit */
-#sheet{
-  background:white;
-  /* exact A4 landscape in px at 96dpi: 297mm=1122.5px, 210mm=793.7px */
-  width:1122px;
-  height:794px;
-  min-width:1122px;
-  min-height:794px;
-  display:grid;
-  grid-template-columns:1fr 1px 1fr;
-  box-shadow:0 4px 40px rgba(0,0,0,.55);
-  overflow:hidden;
-  transform-origin:top left;
-}
-.cutline{width:1px;background:repeating-linear-gradient(to bottom,#bbb 0,#bbb 4px,transparent 4px,transparent 8px)}
-
-/* ===== NOTICE SHEET (portrait half) ===== */
-/* Each half = 148.5mm wide, 210mm tall in print space */
-.ns{
-  width:100%;
-  height:794px;
-  padding:26px 30px 22px;
-  display:flex;
-  flex-direction:column;
-  overflow:hidden;
-  font-family:'Crimson Pro',Georgia,serif;
-  color:#111;
-  background:#fff;
+/* cut line */
+.cut-line {
+  width: 1px;
+  background: repeating-linear-gradient(to bottom, #aaa 0, #aaa 5px, transparent 5px, transparent 10px);
+  flex-shrink: 0;
 }
 
-.ns-hdr{display:grid;grid-template-columns:108px 1fr;gap:14px;align-items:start;margin-bottom:8px}
-.ns-logo{width:108px;height:78px;background:#f0ede6;border:1px solid #ccc;display:flex;align-items:center;justify-content:center;flex-shrink:0}
-.ns-logo svg{width:36px;height:36px}
-.ns-tb{text-align:center}
-.ns-cn{font-family:'Playfair Display',Georgia,serif;font-size:17px;font-weight:700;color:#2c4a2c;line-height:1.2}
-.ns-dt{font-family:'Playfair Display',Georgia,serif;font-size:14px;color:#222;margin:3px 0 2px}
-.ns-pl{font-size:10px;color:#555}
-.ns-pn{font-family:'Playfair Display',Georgia,serif;font-size:12px;font-weight:700;color:#111;display:block}
-.ns-ti{font-size:9px;color:#666;font-style:italic;margin-top:1px}
-.ns-addr{font-size:8.5px;color:#888;text-align:center;margin-top:5px}
+/* the fixed-ratio sheet preview wrapper */
+#sheet-outer {
+  /* A4 landscape natural aspect ratio: 297/210 = 1.4143 */
+  aspect-ratio: 297 / 210;
+  background: white;
+  box-shadow: 0 8px 48px rgba(0,0,0,0.55);
+  display: flex;
+  overflow: hidden;
+  transform-origin: top left;
+}
 
-.ns-rg{border:none;border-top:2.5px solid #2c4a2c;margin:7px 0 5px}
-.ns-r{border:none;border-top:0.5px solid #aaa;margin:5px 0}
-.ns-wel{font-style:italic;font-size:9.5px;text-align:center;color:#555;margin-bottom:5px}
+.notice-sheet {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: white;
+  /* padding scales with sheet size via container queries / vw-based approach */
+  padding: 2.8% 3%;
+}
 
-.ns-vw{border-left:3px solid #2c4a2c;padding-left:8px;margin-bottom:6px}
-.ns-vt{font-family:'Playfair Display',Georgia,serif;font-style:italic;font-size:10px;line-height:1.5;color:#222}
-.ns-vr{font-size:8.5px;color:#666;font-style:italic;text-align:right;margin-top:3px}
+/* All text inside sheet uses vw-relative sizing so it scales with the preview */
+.sheet-church-name   { font-size: clamp(9px, 1.55cqw, 28px); }
+.sheet-date          { font-size: clamp(8px, 1.25cqw, 22px); }
+.sheet-preacher-name { font-size: clamp(7px, 1.1cqw,  20px); }
+.sheet-small         { font-size: clamp(6px, 0.85cqw, 15px); }
+.sheet-xsmall        { font-size: clamp(5px, 0.72cqw, 13px); }
+.sheet-body-text     { font-size: clamp(6px, 0.82cqw, 14px); }
+.sheet-section-title { font-size: clamp(6px, 0.85cqw, 15px); }
+.sheet-week-title    { font-size: clamp(7px, 1.0cqw,  18px); }
+.sheet-event-day     { font-size: clamp(6px, 0.8cqw,  14px); }
+.sheet-event-item    { font-size: clamp(5px, 0.72cqw, 13px); }
 
-.ns-body{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px;overflow:hidden;min-height:0}
-.ns-notices{display:flex;flex-direction:column;gap:8px;overflow:hidden}
-.ns-nt{font-family:'Playfair Display',Georgia,serif;font-size:9px;font-weight:700;color:#2c4a2c;border-bottom:0.5px solid #ccc;padding-bottom:1px;margin-bottom:3px}
-.ns-nb{font-size:8.5px;line-height:1.55;color:#444}
+#sheet-outer { container-type: inline-size; }
 
-.ns-ww{border:1px solid #bbb;background:#faf9f6;border-radius:2px;padding:7px 8px;overflow:hidden;display:flex;flex-direction:column}
-.ns-wtl{font-family:'Playfair Display',Georgia,serif;font-size:11px;font-weight:700;text-align:center;color:#111}
-.ns-wsb{font-size:8px;text-align:center;color:#777;font-style:italic;margin-bottom:4px}
-.ns-ed{font-size:9px;font-weight:700;color:#111;margin-top:5px;line-height:1.4}
-.ns-ei{font-size:8px;color:#555;line-height:1.6;padding-left:4px}
-.ns-ei b{font-weight:600;color:#333}
+/* green rule */
+.green-rule { border: none; border-top: 2.5px solid #2c6b2c; margin: 0.6% 0 0.5%; }
+.thin-rule   { border: none; border-top: 0.5px solid #aaa;   margin: 0.4% 0; }
 
-/* ===== PRINT ===== */
-@media print{
-  html,body{width:297mm;height:210mm;overflow:hidden;background:white;display:block}
-  #editor{display:none!important}
-  #preview{display:block;padding:0;margin:0;overflow:hidden;background:white;width:297mm;height:210mm}
-  #sheet{
-    width:297mm!important;
-    height:210mm!important;
-    min-width:0!important;
-    min-height:0!important;
-    transform:none!important;
-    box-shadow:none!important;
-    page-break-inside:avoid;
-    break-inside:avoid;
+/* verse left border */
+.verse-border { border-left: 3px solid #2c6b2c; padding-left: 2%; }
+
+/* week ahead box */
+.week-box { border: 0.75px solid #bbb; background: #faf9f6; border-radius: 2px; overflow: hidden; }
+
+/* tab active underline */
+.tab-active  { color: #7cb87c !important; border-bottom: 2px solid #7cb87c; }
+.tab-inactive{ color: #666;   border-bottom: 2px solid transparent; }
+
+/* input styling for dark sidebar */
+.sd-input {
+  width: 100%;
+  background: #1a1a1a;
+  border: 1px solid #383838;
+  color: #eee;
+  padding: 5px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-family: system-ui, sans-serif;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.sd-input:focus { border-color: #7cb87c; }
+
+@media print {
+  html, body { height: auto; overflow: visible; }
+  #editor-sidebar { display: none !important; }
+  #preview-area {
+    display: block !important;
+    padding: 0 !important;
+    background: white !important;
+    width: 297mm;
+    height: 210mm;
+    overflow: hidden;
   }
-  .ns{
-    height:210mm!important;
-    padding:7mm 8mm 6mm!important;
+  #sheet-outer {
+    width: 297mm !important;
+    height: 210mm !important;
+    aspect-ratio: unset !important;
+    transform: none !important;
+    box-shadow: none !important;
+    margin: 0 !important;
   }
-  /* scale all px font sizes to match print */
-  .ns-cn{font-size:14pt!important}
-  .ns-dt{font-size:11pt!important}
-  .ns-pn{font-size:10pt!important}
-  .ns-pl{font-size:7.5pt!important}
-  .ns-ti{font-size:7pt!important}
-  .ns-addr{font-size:7pt!important}
-  .ns-wel{font-size:8pt!important}
-  .ns-vt{font-size:8.5pt!important}
-  .ns-vr{font-size:7pt!important}
-  .ns-nt{font-size:8pt!important}
-  .ns-nb{font-size:7.5pt!important}
-  .ns-wtl{font-size:9pt!important}
-  .ns-wsb{font-size:7pt!important}
-  .ns-ed{font-size:7.5pt!important}
-  .ns-ei{font-size:7pt!important}
-  .ns-logo{width:28mm!important;height:21mm!important}
-  .ns-hdr{grid-template-columns:28mm 1fr!important;gap:4mm!important;margin-bottom:3mm!important}
-  .ns-rg{margin:2.5mm 0 2mm!important}
-  .ns-r{margin:1.5mm 0!important}
-  .ns-vw{margin-bottom:2mm!important}
-  .ns-body{gap:4mm!important}
-  .cutline{background:#ccc!important}
-  @page{size:A4 landscape;margin:0}
+  .notice-sheet { padding: 7mm 8mm 6mm !important; }
+  .sheet-church-name   { font-size: 14pt !important; }
+  .sheet-date          { font-size: 11pt !important; }
+  .sheet-preacher-name { font-size: 10pt !important; }
+  .sheet-small         { font-size: 7.5pt !important; }
+  .sheet-xsmall        { font-size: 7pt !important; }
+  .sheet-body-text     { font-size: 7.5pt !important; }
+  .sheet-section-title { font-size: 8pt !important; }
+  .sheet-week-title    { font-size: 9.5pt !important; }
+  .sheet-event-day     { font-size: 8pt !important; }
+  .sheet-event-item    { font-size: 7pt !important; }
+  .green-rule { margin: 2mm 0 1.5mm !important; }
+  .thin-rule  { margin: 1.5mm 0 !important; }
 }
+@page { size: A4 landscape; margin: 0; }
 </style>
 </head>
-<body>
+<body class="bg-neutral-900 text-neutral-300 font-ui" style="height:100vh;overflow:hidden">
 
-<!-- EDITOR -->
-<div id="editor">
-  <div id="ed-header">
-    <h1>Notice Sheet Editor</h1>
-    <p>Live preview updates as you type</p>
-  </div>
-  <div id="ed-tabs">
-    <button class="tbtn on" onclick="showTab('t-det',this)">Details</button>
-    <button class="tbtn" onclick="showTab('t-ver',this)">Verse</button>
-    <button class="tbtn" onclick="showTab('t-evt',this)">Events</button>
-    <button class="tbtn" onclick="showTab('t-not',this)">Notices</button>
-  </div>
-  <div id="ed-body">
+<div id="app" class="flex h-screen overflow-hidden">
 
-    <div id="t-det" class="tp on">
-      <div class="fg"><label>Church Name</label><input id="fc" value="Enon Baptist Church" oninput="render()"></div>
-      <div class="fg"><label>Date</label><input id="fd" value="26 October 2025" oninput="render()"></div>
-      <div class="fg"><label>Preacher / Speaker</label><input id="fp" value="Pastor Paul Relf" oninput="render()"></div>
-      <div class="fg"><label>Service Times</label><input id="ft" value="Prayer Time 6pm, Evening Service 6.30pm" oninput="render()"></div>
-      <div class="fg"><label>Address</label><input id="fa" value="Skinner Street, Chatham. ME4 5RF" oninput="render()"></div>
-      <div class="fg"><label>Website</label><input id="fw" value="www.enonbaptistchatham.org.uk" oninput="render()"></div>
+  <!-- ═══════════════════ SIDEBAR ═══════════════════ -->
+  <div id="editor-sidebar" class="flex flex-col bg-neutral-900 border-r border-neutral-700" style="width:380px;min-width:380px">
+
+    <!-- Header -->
+    <div class="px-4 py-3 border-b border-neutral-700 flex-shrink-0">
+      <h1 class="text-white font-semibold text-sm tracking-wide">Notice Sheet Editor</h1>
+      <p class="text-neutral-500 text-xs mt-0.5">Live preview · Print · Export Word</p>
     </div>
 
-    <div id="t-ver" class="tp">
-      <div class="fg"><label>Bible Verse Text</label><textarea id="fv" rows="5" oninput="render()">Moreover the law entered that the offence might abound. But where sin abounded, grace abounded much more ...</textarea></div>
-      <div class="fg"><label>Reference</label><input id="fr" value="Romans 5:20 NKJV" oninput="render()"></div>
+    <!-- Tabs -->
+    <div class="flex border-b border-neutral-700 flex-shrink-0">
+      <button v-for="tab in tabs" :key="tab.id"
+        @click="activeTab = tab.id"
+        :class="activeTab === tab.id ? 'tab-active' : 'tab-inactive'"
+        class="flex-1 py-2 text-xs font-bold tracking-widest uppercase transition-colors duration-150">
+        {{ tab.label }}
+      </button>
     </div>
 
-    <div id="t-evt" class="tp">
-      <div id="days-cont"></div>
-      <button class="addday" onclick="addDay()">+ Add Day</button>
+    <!-- Tab body -->
+    <div class="flex-1 overflow-y-auto sidebar-scroll px-4 py-3">
+
+      <!-- DETAILS -->
+      <div v-show="activeTab === 'details'">
+        <div v-for="f in detailFields" :key="f.id" class="mb-3">
+          <label class="block text-xs font-bold uppercase tracking-widest text-neutral-500 mb-1">{{ f.label }}</label>
+          <input :id="f.id" v-model="sheet[f.model]" type="text" class="sd-input">
+        </div>
+      </div>
+
+      <!-- VERSE -->
+      <div v-show="activeTab === 'verse'">
+        <div class="mb-3">
+          <label class="block text-xs font-bold uppercase tracking-widest text-neutral-500 mb-1">Bible Verse Text</label>
+          <textarea v-model="sheet.verseText" rows="6" class="sd-input" style="resize:vertical;line-height:1.5"></textarea>
+        </div>
+        <div class="mb-3">
+          <label class="block text-xs font-bold uppercase tracking-widest text-neutral-500 mb-1">Reference</label>
+          <input v-model="sheet.verseRef" type="text" class="sd-input">
+        </div>
+      </div>
+
+      <!-- EVENTS -->
+      <div v-show="activeTab === 'events'">
+        <div v-for="(day, di) in sheet.days" :key="di"
+          class="mb-3 rounded-md overflow-hidden border border-neutral-700">
+          <!-- Day header -->
+          <div class="flex items-center gap-2 px-3 py-2 bg-neutral-800 border-b border-neutral-700">
+            <input v-model="day.heading" type="text" placeholder="Day heading e.g. Wednesday 29 October"
+              class="sd-input flex-1" style="font-weight:600">
+            <button @click="removeDay(di)"
+              class="text-xs px-2 py-1 rounded border border-neutral-600 text-neutral-500 hover:bg-red-800 hover:border-red-700 hover:text-white transition-colors">
+              Remove
+            </button>
+          </div>
+          <!-- Events -->
+          <div class="p-2 bg-neutral-900">
+            <div v-for="(ev, ei) in day.events" :key="ei" class="flex items-center gap-1.5 mb-1.5">
+              <input v-model="ev.time" type="text" placeholder="Time"
+                class="sd-input" style="width:70px;flex-shrink:0">
+              <input v-model="ev.desc" type="text" placeholder="Description"
+                class="sd-input flex-1">
+              <button @click="removeEvent(di, ei)"
+                class="w-5 h-5 flex items-center justify-center rounded border border-neutral-600 text-neutral-500 hover:bg-red-800 hover:border-red-700 hover:text-white text-sm transition-colors flex-shrink-0">
+                &times;
+              </button>
+            </div>
+            <button @click="addEvent(di)"
+              class="w-full py-1 text-xs border border-dashed border-neutral-700 rounded text-neutral-500 hover:border-green-600 hover:text-green-500 transition-colors mt-1">
+              + Add event
+            </button>
+          </div>
+        </div>
+        <button @click="addDay"
+          class="w-full py-2 text-sm border border-dashed border-neutral-600 rounded-md text-neutral-500 hover:border-green-600 hover:text-green-500 transition-colors">
+          + Add Day
+        </button>
+      </div>
+
+      <!-- NOTICES -->
+      <div v-show="activeTab === 'notices'">
+        <p class="text-xs text-neutral-500 mb-3">Up to 3 notice blocks shown on each sheet.</p>
+        <div v-for="(n, ni) in sheet.notices" :key="ni"
+          class="mb-3 rounded-md border border-neutral-700 p-3 bg-neutral-800">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="text-xs font-bold uppercase tracking-widest text-neutral-500 flex-1">Notice {{ ni + 1 }}</span>
+            <button @click="removeNotice(ni)"
+              class="text-xs px-2 py-1 rounded border border-neutral-600 text-neutral-500 hover:bg-red-800 hover:border-red-700 hover:text-white transition-colors">
+              Remove
+            </button>
+          </div>
+          <div class="mb-2">
+            <label class="block text-xs font-bold uppercase tracking-widest text-neutral-500 mb-1">Title</label>
+            <input v-model="n.title" type="text" class="sd-input">
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-widest text-neutral-500 mb-1">Text</label>
+            <textarea v-model="n.body" rows="3" class="sd-input" style="resize:vertical;line-height:1.5"></textarea>
+          </div>
+        </div>
+        <button @click="addNotice"
+          class="w-full py-2 text-sm border border-dashed border-neutral-600 rounded-md text-neutral-500 hover:border-green-600 hover:text-green-500 transition-colors">
+          + Add Notice
+        </button>
+      </div>
+
     </div>
 
-    <div id="t-not" class="tp">
-      <p style="font-size:11px;color:#666;margin-bottom:10px">Up to 3 notice blocks per sheet.</p>
-      <div id="notices-cont"></div>
-      <button class="addday" onclick="addNotice()">+ Add Notice</button>
+    <!-- Footer buttons -->
+    <div class="px-4 py-3 border-t border-neutral-700 flex-shrink-0 space-y-2">
+      <div class="flex gap-2">
+        <button @click="doPrint"
+          class="flex-1 py-2 rounded-md bg-forest-600 hover:bg-green-700 text-white text-xs font-bold tracking-wide transition-colors">
+          &#128438; Print / PDF
+        </button>
+        <button @click="doWord"
+          class="flex-1 py-2 rounded-md bg-blue-900 hover:bg-blue-700 text-white text-xs font-bold tracking-wide transition-colors">
+          &#128196; Export Word
+        </button>
+      </div>
+      <p v-if="wordStatus" class="text-center text-xs" :class="wordStatusError ? 'text-red-400' : 'text-green-400'">{{ wordStatus }}</p>
     </div>
-
   </div>
-  <div id="ed-foot">
-    <button class="fbtn fbtn-print" onclick="doPrint()">&#128438; Print / PDF</button>
-    <button class="fbtn fbtn-word" onclick="doWord()">&#128196; Export Word</button>
-    <div id="word-status"></div>
+
+  <!-- ═══════════════════ PREVIEW ═══════════════════ -->
+  <div id="preview-area" class="flex-1 bg-neutral-700 overflow-auto flex items-center justify-center p-5">
+    <div id="sheet-outer" ref="sheetOuter"
+      :style="sheetStyle">
+
+      <!-- LEFT SHEET -->
+      <div class="notice-sheet">
+        <NoticeSheetContent :sheet="sheet" />
+      </div>
+
+      <!-- CUT LINE -->
+      <div class="cut-line"></div>
+
+      <!-- RIGHT SHEET (identical) -->
+      <div class="notice-sheet">
+        <NoticeSheetContent :sheet="sheet" />
+      </div>
+
+    </div>
   </div>
+
 </div>
-
-<!-- PREVIEW -->
-<div id="preview">
-  <div id="sheet">
-    <div id="sl" class="ns"></div>
-    <div class="cutline"></div>
-    <div id="sr" class="ns"></div>
-  </div>
-</div>
-
-<!-- docx.js from CDN for Word export -->
-<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 
 <script>
-/* ── DATA ── */
-var days=[
-  {h:"Wednesday 29 October",e:[{t:"10.00am",d:"Small Group Study"},{t:"7.30pm",d:"Small Group Study"}]},
-  {h:"Thursday 30 October",e:[{t:"7.30pm",d:"Small Group Study"}]},
-  {h:"Friday 31 October",e:[{t:"10.00am",d:"Coffee Morning"},{t:"7.30pm",d:"Discoverers for 11\u201316s"}]},
-  {h:"Next Lord\u2019s Day 2 November",e:[{t:"9.45am",d:"Sunday Club"},{t:"11.15am",d:"Service \u2013 Pastor Paul Relf"},{t:"5.45pm",d:"Prayer Time"},{t:"6.30pm",d:"Service \u2013 Pastor Paul Relf"}]}
-];
-var notices=[
-  {title:"Blythswood Shoeboxes",body:"Each year Blythswood distribute shoeboxes with gifts to various countries where there is poverty. If you wish to fill a shoebox, please pick up a leaflet from the entrance or speak to Chris Clemence. The final date for bringing boxes to church is Sunday 23rd November."},
-  {title:"Church Members Meeting",body:"Monday 3rd November at 7.30pm."},
-  {title:"Small Groups",body:"We hold our small groups this week at church. Please see the days and times above. We shall continue looking at the theme of prayer. Speak to Pastor Paul if you would like to attend."}
-];
+const { createApp, ref, reactive, computed, onMounted, onUnmounted, nextTick } = Vue;
 
-/* ── HELPERS ── */
-function showTab(id,btn){
-  document.querySelectorAll('.tp').forEach(function(p){p.classList.remove('on')});
-  document.querySelectorAll('.tbtn').forEach(function(b){b.classList.remove('on')});
-  document.getElementById(id).classList.add('on');
-  btn.classList.add('on');
-}
-function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
-function v(id){return(document.getElementById(id)||{}).value||''}
+// ── NOTICE SHEET CONTENT COMPONENT ──
+const NoticeSheetContent = {
+  name: 'NoticeSheetContent',
+  props: ['sheet'],
+  template: `
+    <div class="flex flex-col h-full overflow-hidden sheet-font-body text-neutral-900">
 
-/* ── DAYS EDITOR ── */
-function renderDays(){
-  var c=document.getElementById('days-cont');
-  c.innerHTML='';
-  days.forEach(function(day,di){
-    var erows=day.e.map(function(ev,ei){
-      return '<div class="erow">'+
-        '<input type="text" placeholder="Time" value="'+esc(ev.t)+'" oninput="days['+di+'].e['+ei+'].t=this.value;render()">'+
-        '<input type="text" placeholder="Description" value="'+esc(ev.d)+'" oninput="days['+di+'].e['+ei+'].d=this.value;render()">'+
-        '<button class="xbtn" onclick="remEv('+di+','+ei+')">\u00d7</button></div>';
-    }).join('');
-    var b=document.createElement('div');
-    b.className='dblock';
-    b.innerHTML='<div class="dhead"><input type="text" value="'+esc(day.h)+'" placeholder="Day heading" oninput="days['+di+'].h=this.value;render()"><button class="rmbtn" onclick="remDay('+di+')">Remove</button></div>'+
-      '<div class="devents">'+erows+'<button class="addev" onclick="addEv('+di+')">+ Add event</button></div>';
-    c.appendChild(b);
-  });
-}
-function addDay(){days.push({h:'New Day',e:[{t:'',d:''}]});renderDays();render()}
-function remDay(i){days.splice(i,1);renderDays();render()}
-function addEv(di){days[di].e.push({t:'',d:''});renderDays();render()}
-function remEv(di,ei){days[di].e.splice(ei,1);renderDays();render()}
+      <!-- Header -->
+      <div class="flex gap-3 items-start mb-1" style="flex-shrink:0">
+        <div class="flex-shrink-0 flex items-center justify-center bg-parch-100 border border-neutral-300" style="width:13%;aspect-ratio:4/3">
+          <svg viewBox="0 0 40 44" fill="none" style="width:55%;height:55%">
+            <polygon points="20,3 37,18 3,18" fill="#2c6b2c" opacity=".85"/>
+            <rect x="15" y="18" width="10" height="24" rx="0.5" fill="#226022" opacity=".9"/>
+            <rect x="19" y="21" width="2" height="8" rx="0.5" fill="white" opacity=".6"/>
+            <rect x="16.5" y="25" width="7" height="1.5" rx="0.5" fill="white" opacity=".6"/>
+          </svg>
+        </div>
+        <div class="flex-1 text-center">
+          <div class="sheet-font-display font-bold leading-tight text-forest-600 sheet-church-name">{{ sheet.churchName }}</div>
+          <div class="sheet-font-display leading-tight text-neutral-800 sheet-date mt-0.5">{{ sheet.date }}</div>
+          <div class="sheet-small text-neutral-500 mt-0.5">Our preacher today is</div>
+          <div class="sheet-font-display font-bold text-neutral-900 sheet-preacher-name leading-tight">{{ sheet.preacher }}</div>
+          <div class="sheet-xsmall text-neutral-500 italic mt-0.5">{{ sheet.times }}</div>
+        </div>
+      </div>
 
-/* ── NOTICES EDITOR ── */
-function renderNotices(){
-  var c=document.getElementById('notices-cont');
-  c.innerHTML='';
-  notices.forEach(function(n,ni){
-    var b=document.createElement('div');
-    b.className='nbe';
-    b.innerHTML='<div class="nbeh"><span class="nbel">Notice '+(ni+1)+'</span><button class="rmbtn" onclick="remNotice('+ni+')">Remove</button></div>'+
-      '<div class="fg" style="margin-bottom:5px"><label>Title</label><input type="text" value="'+esc(n.title)+'" oninput="notices['+ni+'].title=this.value;render()"></div>'+
-      '<div class="fg" style="margin-bottom:0"><label>Text</label><textarea rows="3" oninput="notices['+ni+'].body=this.value;render()">'+esc(n.body)+'</textarea></div>';
-    c.appendChild(b);
-  });
-}
-function addNotice(){notices.push({title:'New Notice',body:''});renderNotices();render()}
-function remNotice(i){notices.splice(i,1);renderNotices();render()}
+      <div class="sheet-xsmall text-neutral-400 text-center mb-1" style="flex-shrink:0">
+        {{ sheet.address }} &nbsp;|&nbsp; {{ sheet.website }}
+      </div>
 
-/* ── BUILD SHEET HTML ── */
-function buildEvHtml(){
-  return days.map(function(day){
-    var evs=day.e.map(function(ev){return '<div class="ns-ei"><b>'+esc(ev.t)+'</b> '+esc(ev.d)+'</div>';}).join('');
-    return '<div class="ns-ed">'+esc(day.h)+'</div>'+evs;
-  }).join('');
-}
-function buildSheet(){
-  var verse=esc(v('fv')).replace(/\n/g,'<br>');
-  var nblocks=notices.map(function(n){
-    return '<div><div class="ns-nt">'+esc(n.title)+'</div><div class="ns-nb">'+esc(n.body)+'</div></div>';
-  }).join('');
-  return '<div class="ns-hdr">'+
-    '<div class="ns-logo"><svg viewBox="0 0 40 44" fill="none"><polygon points="20,3 37,18 3,18" fill="#4a7a4a" opacity=".85"/><rect x="15" y="18" width="10" height="24" rx="0.5" fill="#3a6a3a" opacity=".9"/><rect x="19" y="21" width="2" height="8" rx="0.5" fill="#fff" opacity=".6"/><rect x="16.5" y="25" width="7" height="1.5" rx="0.5" fill="#fff" opacity=".6"/></svg></div>'+
-    '<div class="ns-tb"><div class="ns-cn">'+esc(v('fc'))+'</div><div class="ns-dt">'+esc(v('fd'))+'</div>'+
-    '<div class="ns-pl">Our preacher today is<span class="ns-pn">'+esc(v('fp'))+'</span></div>'+
-    '<div class="ns-ti">'+esc(v('ft'))+'</div></div></div>'+
-    '<div class="ns-addr">'+esc(v('fa'))+' &nbsp;|&nbsp; '+esc(v('fw'))+'</div>'+
-    '<hr class="ns-rg"><div class="ns-wel">We welcome you and thank you for coming.</div>'+
-    '<div class="ns-vw"><div class="ns-vt">'+verse+'</div><div class="ns-vr">'+esc(v('fr'))+'</div></div>'+
-    '<hr class="ns-r">'+
-    '<div class="ns-body"><div class="ns-notices">'+nblocks+'</div>'+
-    '<div class="ns-ww"><div class="ns-wtl">THE WEEK AHEAD</div><div class="ns-wsb">God Willing</div>'+buildEvHtml()+'</div></div>';
-}
+      <hr class="green-rule" style="flex-shrink:0">
 
-/* ── RENDER ── */
-function render(){
-  var h=buildSheet();
-  document.getElementById('sl').innerHTML=h;
-  document.getElementById('sr').innerHTML=h;
-  scale();
-}
-function scale(){
-  var s=document.getElementById('sheet');
-  var p=document.getElementById('preview');
-  var aw=p.clientWidth-32, ah=p.clientHeight-32;
-  var sc=Math.min(aw/1122,ah/794,1);
-  s.style.transform='scale('+sc+')';
-  s.style.transformOrigin='top left';
-  s.style.marginBottom=((794*sc)-794)+'px';
-  p.style.alignItems=(794*sc<ah)?'center':'flex-start';
-  p.style.justifyContent=(1122*sc<aw)?'center':'flex-start';
-}
+      <div class="sheet-small text-neutral-500 italic text-center mb-1" style="flex-shrink:0">
+        We welcome you and thank you for coming.
+      </div>
 
-/* ── PRINT ── */
-function doPrint(){window.print()}
+      <!-- Verse -->
+      <div class="verse-border mb-1" style="flex-shrink:0">
+        <div class="sheet-font-display italic sheet-body-text text-neutral-800 leading-relaxed">
+          <span v-for="(line, i) in verseLines" :key="i">{{ line }}<br v-if="i < verseLines.length - 1"></span>
+        </div>
+        <div class="sheet-xsmall text-neutral-500 italic text-right mt-0.5">{{ sheet.verseRef }}</div>
+      </div>
 
-/* ── WORD EXPORT ── */
-function doWord(){
-  var st=document.getElementById('word-status');
-  if(typeof docx==='undefined'){st.textContent='docx library not loaded (need internet connection)';return}
-  st.textContent='Building Word document\u2026';
-  try{
-    var D=docx;
-    // A4 landscape: width=16838, height=11906 DXA
-    // Each half is ~8419 DXA wide
-    // We build ONE page with a two-column table side by side
-    var grn='2C4A2C';
-    var muted='555555';
-    var light='777777';
+      <hr class="thin-rule" style="flex-shrink:0">
 
-    function para(text,opts){
-      opts=opts||{};
-      return new D.Paragraph({
-        spacing:{before:opts.before||0,after:opts.after||60},
-        alignment:opts.align||D.AlignmentType.LEFT,
-        border:opts.borderBottom?{bottom:{style:D.BorderStyle.SINGLE,size:opts.borderBottom,color:grn}}:undefined,
-        children:[new D.TextRun({
-          text:text,
-          bold:opts.bold||false,
-          italics:opts.italic||false,
-          size:opts.size||16,
-          color:opts.color||'111111',
-          font:opts.font||'Cambria'
-        })]
-      });
+      <!-- Body: notices + week ahead -->
+      <div class="flex-1 grid grid-cols-2 gap-3 min-h-0 overflow-hidden">
+
+        <!-- Notices -->
+        <div class="flex flex-col gap-2 overflow-hidden">
+          <div v-for="(n, i) in sheet.notices" :key="i" class="overflow-hidden">
+            <div class="sheet-section-title font-bold text-forest-600 sheet-font-display border-b border-neutral-200 pb-0.5 mb-1">
+              {{ n.title }}
+            </div>
+            <div class="sheet-body-text text-neutral-600 leading-relaxed">{{ n.body }}</div>
+          </div>
+        </div>
+
+        <!-- Week Ahead -->
+        <div class="week-box flex flex-col overflow-hidden p-2">
+          <div class="sheet-week-title font-bold text-center sheet-font-display text-neutral-900">THE WEEK AHEAD</div>
+          <div class="sheet-xsmall text-neutral-500 italic text-center mb-1">God Willing</div>
+          <div class="flex-1 overflow-hidden">
+            <div v-for="(day, i) in sheet.days" :key="i">
+              <div class="sheet-event-day font-bold text-neutral-900 mt-1">{{ day.heading }}</div>
+              <div v-for="(ev, j) in day.events" :key="j" class="sheet-event-item text-neutral-600 pl-1">
+                <span class="font-semibold text-neutral-700">{{ ev.time }}</span> {{ ev.desc }}
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  `,
+  computed: {
+    verseLines() {
+      return (this.sheet.verseText || '').split('\n');
     }
-
-    function headPara(text,size,color){
-      return new D.Paragraph({
-        alignment:D.AlignmentType.CENTER,
-        spacing:{before:0,after:40},
-        children:[new D.TextRun({text:text,bold:true,size:size,color:color||'111111',font:'Cambria'})]
-      });
-    }
-
-    function buildColumn(){
-      var children=[];
-      // Church name
-      children.push(headPara(v('fc'),28,grn));
-      children.push(headPara(v('fd'),22,'222222'));
-      children.push(new D.Paragraph({alignment:D.AlignmentType.CENTER,spacing:{before:0,after:20},children:[new D.TextRun({text:'Our preacher today is',size:14,color:muted,font:'Cambria'})]}));
-      children.push(headPara(v('fp'),20,'111111'));
-      children.push(new D.Paragraph({alignment:D.AlignmentType.CENTER,spacing:{before:0,after:20},children:[new D.TextRun({text:v('ft'),size:13,italics:true,color:light,font:'Cambria'})]}));
-      children.push(new D.Paragraph({alignment:D.AlignmentType.CENTER,spacing:{before:0,after:60},children:[new D.TextRun({text:v('fa')+' | '+v('fw'),size:13,color:light,font:'Cambria'})]}));
-      // green rule via border paragraph
-      children.push(new D.Paragraph({spacing:{before:40,after:80},border:{bottom:{style:D.BorderStyle.SINGLE,size:12,color:grn}},children:[]}));
-      // welcome
-      children.push(new D.Paragraph({alignment:D.AlignmentType.CENTER,spacing:{before:0,after:60},children:[new D.TextRun({text:'We welcome you and thank you for coming.',italics:true,size:15,color:muted,font:'Cambria'})]}));
-      // verse
-      var verseLines=v('fv').split('\n');
-      verseLines.forEach(function(line,i){
-        children.push(new D.Paragraph({
-          indent:{left:160},
-          border:{left:{style:D.BorderStyle.SINGLE,size:12,color:grn,space:8}},
-          spacing:{before:0,after:i===verseLines.length-1?0:20},
-          children:[new D.TextRun({text:line,italics:true,size:16,color:'222222',font:'Cambria'})]
-        }));
-      });
-      children.push(new D.Paragraph({alignment:D.AlignmentType.RIGHT,spacing:{before:20,after:80},children:[new D.TextRun({text:v('fr'),italics:true,size:14,color:light,font:'Cambria'})]}));
-      // thin rule
-      children.push(new D.Paragraph({spacing:{before:0,after:80},border:{bottom:{style:D.BorderStyle.SINGLE,size:4,color:'aaaaaa'}},children:[]}));
-      // notices
-      notices.forEach(function(n){
-        children.push(new D.Paragraph({spacing:{before:60,after:30},border:{bottom:{style:D.BorderStyle.SINGLE,size:4,color:'cccccc'}},children:[new D.TextRun({text:n.title,bold:true,size:15,color:grn,font:'Cambria'})]}));
-        children.push(new D.Paragraph({spacing:{before:0,after:60},children:[new D.TextRun({text:n.body,size:14,color:'444444',font:'Cambria'})]}));
-      });
-      return children;
-    }
-
-    function buildWeekCol(){
-      var children=[];
-      children.push(headPara('THE WEEK AHEAD',18,'111111'));
-      children.push(new D.Paragraph({alignment:D.AlignmentType.CENTER,spacing:{before:0,after:60},children:[new D.TextRun({text:'God Willing',italics:true,size:14,color:light,font:'Cambria'})]}));
-      days.forEach(function(day){
-        children.push(new D.Paragraph({spacing:{before:60,after:20},children:[new D.TextRun({text:day.h,bold:true,size:15,color:'111111',font:'Cambria'})]}));
-        day.e.forEach(function(ev){
-          children.push(new D.Paragraph({spacing:{before:0,after:16},indent:{left:80},children:[
-            new D.TextRun({text:(ev.t||'')+' ',bold:true,size:14,color:'333333',font:'Cambria'}),
-            new D.TextRun({text:ev.d||'',size:14,color:'555555',font:'Cambria'})
-          ]}));
-        });
-      });
-      return children;
-    }
-
-    var colW=3900; // DXA each column (~2.7in), two cols per half
-    var gapW=120;
-    var bord={style:D.BorderStyle.NONE,size:0,color:'ffffff'};
-    var borders={top:bord,bottom:bord,left:bord,right:bord};
-
-    function makeHalfTable(){
-      return new D.Table({
-        width:{size:8000,type:D.WidthType.DXA},
-        columnWidths:[3880,120,3880],
-        borders:{top:bord,bottom:bord,left:bord,right:bord,insideH:bord,insideV:bord},
-        rows:[new D.TableRow({children:[
-          new D.TableCell({width:{size:3880,type:D.WidthType.DXA},borders,margins:{top:0,bottom:0,left:0,right:60},children:buildColumn()}),
-          new D.TableCell({width:{size:120,type:D.WidthType.DXA},borders,children:[new D.Paragraph({children:[]})]}),
-          new D.TableCell({width:{size:3880,type:D.WidthType.DXA},borders,margins:{top:0,bottom:0,left:60,right:0},children:[
-            new D.Table({
-              width:{size:3880,type:D.WidthType.DXA},
-              columnWidths:[3880],
-              borders:{top:{style:D.BorderStyle.SINGLE,size:4,color:'bbbbbb'},bottom:{style:D.BorderStyle.SINGLE,size:4,color:'bbbbbb'},left:{style:D.BorderStyle.SINGLE,size:4,color:'bbbbbb'},right:{style:D.BorderStyle.SINGLE,size:4,color:'bbbbbb'},insideH:bord,insideV:bord},
-              rows:[new D.TableRow({children:[new D.TableCell({width:{size:3880,type:D.WidthType.DXA},margins:{top:80,bottom:80,left:100,right:100},borders:{top:{style:D.BorderStyle.SINGLE,size:4,color:'bbbbbb'},bottom:{style:D.BorderStyle.SINGLE,size:4,color:'bbbbbb'},left:{style:D.BorderStyle.SINGLE,size:4,color:'bbbbbb'},right:{style:D.BorderStyle.SINGLE,size:4,color:'bbbbbb'}},children:buildWeekCol()})]})]
-            })
-          ]})
-        ]})]
-      });
-    }
-
-    // Page: A4 landscape — two half-tables side by side in one top-level table
-    var halfL=makeHalfTable();
-    var halfR=makeHalfTable();
-    var cutCell=new D.TableCell({
-      width:{size:160,type:D.WidthType.DXA},
-      borders:{top:bord,bottom:bord,left:{style:D.BorderStyle.DASHED,size:4,color:'aaaaaa'},right:{style:D.BorderStyle.DASHED,size:4,color:'aaaaaa'}},
-      children:[new D.Paragraph({children:[]})]
-    });
-
-    var doc=new D.Document({
-      sections:[{
-        properties:{
-          page:{
-            size:{width:16838,height:11906,orientation:D.PageOrientation.LANDSCAPE},
-            margin:{top:397,bottom:340,left:454,right:454}
-          }
-        },
-        children:[
-          new D.Table({
-            width:{size:15930,type:D.WidthType.DXA},
-            columnWidths:[7800,330,7800],
-            borders:{top:bord,bottom:bord,left:bord,right:bord,insideH:bord,insideV:bord},
-            rows:[new D.TableRow({children:[
-              new D.TableCell({width:{size:7800,type:D.WidthType.DXA},borders,verticalAlign:D.VerticalAlign.TOP,children:[halfL]}),
-              new D.TableCell({width:{size:330,type:D.WidthType.DXA},borders:{top:bord,bottom:bord,left:{style:D.BorderStyle.DASHED,size:6,color:'999999'},right:{style:D.BorderStyle.DASHED,size:6,color:'999999'}},verticalAlign:D.VerticalAlign.TOP,children:[new D.Paragraph({children:[]})]}),
-              new D.TableCell({width:{size:7800,type:D.WidthType.DXA},borders,verticalAlign:D.VerticalAlign.TOP,children:[halfR]})
-            ]})]
-          })
-        ]
-      }]
-    });
-
-    D.Packer.toBlob(doc).then(function(blob){
-      var url=URL.createObjectURL(blob);
-      var a=document.createElement('a');
-      a.href=url;
-      a.download='notice_sheet_'+v('fd').replace(/\s+/g,'_')+'.docx';
-      a.click();
-      URL.revokeObjectURL(url);
-      st.textContent='Word document downloaded!';
-      setTimeout(function(){st.textContent=''},3000);
-    });
-  }catch(err){
-    st.textContent='Error: '+err.message;
-    console.error(err);
   }
-}
+};
 
-/* ── INIT ── */
-window.addEventListener('resize',scale);
-renderDays();
-renderNotices();
-render();
+// ── MAIN APP ──
+createApp({
+  components: { NoticeSheetContent },
+
+  setup() {
+    const sheetOuter = ref(null);
+    const sheetStyle = ref({});
+    const activeTab = ref('details');
+    const wordStatus = ref('');
+    const wordStatusError = ref(false);
+
+    const tabs = [
+      { id: 'details', label: 'Details' },
+      { id: 'verse',   label: 'Verse'   },
+      { id: 'events',  label: 'Events'  },
+      { id: 'notices', label: 'Notices' },
+    ];
+
+    const detailFields = [
+      { id: 'fc', label: 'Church Name',      model: 'churchName' },
+      { id: 'fd', label: 'Date',             model: 'date'       },
+      { id: 'fp', label: 'Preacher/Speaker', model: 'preacher'   },
+      { id: 'ft', label: 'Service Times',    model: 'times'      },
+      { id: 'fa', label: 'Address',          model: 'address'    },
+      { id: 'fw', label: 'Website',          model: 'website'    },
+    ];
+
+    const sheet = reactive({
+      churchName: 'Enon Baptist Church',
+      date:       '26 October 2025',
+      preacher:   'Pastor Paul Relf',
+      times:      'Prayer Time 6pm, Evening Service 6.30pm',
+      address:    'Skinner Street, Chatham. ME4 5RF',
+      website:    'www.enonbaptistchatham.org.uk',
+      verseText:  'Moreover the law entered that the offence might abound. But where sin abounded, grace abounded much more ...',
+      verseRef:   'Romans 5:20 NKJV',
+      days: [
+        { heading: 'Wednesday 29 October', events: [
+          { time: '10.00am', desc: 'Small Group Study' },
+          { time: '7.30pm',  desc: 'Small Group Study' },
+        ]},
+        { heading: 'Thursday 30 October', events: [
+          { time: '7.30pm', desc: 'Small Group Study' },
+        ]},
+        { heading: 'Friday 31 October', events: [
+          { time: '10.00am', desc: 'Coffee Morning'       },
+          { time: '7.30pm',  desc: 'Discoverers for 11–16s' },
+        ]},
+        { heading: "Next Lord's Day 2 November", events: [
+          { time: '9.45am',  desc: 'Sunday Club'                 },
+          { time: '11.15am', desc: 'Service – Pastor Paul Relf'  },
+          { time: '5.45pm',  desc: 'Prayer Time'                 },
+          { time: '6.30pm',  desc: 'Service – Pastor Paul Relf'  },
+        ]},
+      ],
+      notices: [
+        { title: 'Blythswood Shoeboxes', body: 'Each year Blythswood distribute shoeboxes with gifts to various countries where there is poverty. If you wish to fill a shoebox, please pick up a leaflet from the entrance or speak to Chris Clemence. The final date for bringing boxes to church is Sunday 23rd November.' },
+        { title: 'Church Members Meeting', body: 'Monday 3rd November at 7.30pm.' },
+        { title: 'Small Groups', body: 'We hold our small groups this week at church. Please see the days and times above. We shall continue looking at the theme of prayer. Speak to Pastor Paul if you would like to attend.' },
+      ],
+    });
+
+    // ── Day/Event mutations ──
+    function addDay()            { sheet.days.push({ heading: 'New Day', events: [{ time: '', desc: '' }] }); }
+    function removeDay(i)        { sheet.days.splice(i, 1); }
+    function addEvent(di)        { sheet.days[di].events.push({ time: '', desc: '' }); }
+    function removeEvent(di, ei) { sheet.days[di].events.splice(ei, 1); }
+    function addNotice()         { sheet.notices.push({ title: 'New Notice', body: '' }); }
+    function removeNotice(ni)    { sheet.notices.splice(ni, 1); }
+
+    // ── Scale preview to fit ──
+    function scaleSheet() {
+      const preview = document.getElementById('preview-area');
+      if (!preview) return;
+      const aw = preview.clientWidth  - 40;
+      const ah = preview.clientHeight - 40;
+      // A4 landscape: 297 × 210 mm
+      const sheetW = 1122, sheetH = 794;
+      const scale = Math.min(aw / sheetW, ah / sheetH, 1);
+      sheetStyle.value = {
+        width:  sheetW + 'px',
+        height: sheetH + 'px',
+        minWidth: sheetW + 'px',
+        minHeight: sheetH + 'px',
+        transform: `scale(${scale})`,
+        transformOrigin: 'top left',
+        marginRight: (sheetW * scale - sheetW) + 'px',
+        marginBottom: (sheetH * scale - sheetH) + 'px',
+      };
+    }
+
+    onMounted(() => {
+      scaleSheet();
+      window.addEventListener('resize', scaleSheet);
+    });
+    onUnmounted(() => window.removeEventListener('resize', scaleSheet));
+
+    // ── Print ──
+    function doPrint() { window.print(); }
+
+    // ── Word Export ──
+    function doWord() {
+      if (typeof docx === 'undefined') {
+        wordStatus.value = 'docx library not loaded (needs internet)';
+        wordStatusError.value = true;
+        return;
+      }
+      wordStatus.value = 'Building…';
+      wordStatusError.value = false;
+
+      try {
+        const D = docx;
+        const grn = '2C6B2C', muted = '555555', light = '888888', ink = '111111';
+
+        const nb = { style: D.BorderStyle.NONE, size: 0, color: 'ffffff' };
+        const noBorders = { top: nb, bottom: nb, left: nb, right: nb };
+
+        function p(text, opts = {}) {
+          return new D.Paragraph({
+            alignment: opts.align || D.AlignmentType.LEFT,
+            spacing: { before: opts.before || 0, after: opts.after || 60 },
+            border: opts.borderBottom ? { bottom: { style: D.BorderStyle.SINGLE, size: opts.borderBottom, color: opts.borderColor || grn } } : undefined,
+            indent: opts.indent ? { left: opts.indent } : undefined,
+            children: [new D.TextRun({
+              text: text || '',
+              bold: opts.bold || false,
+              italics: opts.italic || false,
+              size: opts.size || 18,
+              color: opts.color || ink,
+              font: opts.font || 'Cambria',
+            })]
+          });
+        }
+
+        function buildHalf() {
+          const children = [];
+
+          children.push(p(sheet.churchName, { align: D.AlignmentType.CENTER, bold: true, size: 28, color: grn, after: 40, font: 'Cambria' }));
+          children.push(p(sheet.date,       { align: D.AlignmentType.CENTER, bold: true, size: 22, color: '222222', after: 30 }));
+          children.push(p('Our preacher today is', { align: D.AlignmentType.CENTER, size: 15, color: muted, after: 20 }));
+          children.push(p(sheet.preacher,   { align: D.AlignmentType.CENTER, bold: true, size: 20, after: 20 }));
+          children.push(p(sheet.times,      { align: D.AlignmentType.CENTER, size: 14, italic: true, color: light, after: 20 }));
+          children.push(p(sheet.address + '  |  ' + sheet.website, { align: D.AlignmentType.CENTER, size: 13, color: light, after: 60 }));
+
+          // Green rule
+          children.push(new D.Paragraph({ spacing: { before: 40, after: 80 }, border: { bottom: { style: D.BorderStyle.SINGLE, size: 12, color: grn } }, children: [] }));
+
+          children.push(p('We welcome you and thank you for coming.', { align: D.AlignmentType.CENTER, italic: true, size: 16, color: muted, after: 80 }));
+
+          // Verse
+          const verseLines = sheet.verseText.split('\n');
+          verseLines.forEach((line, i) => {
+            children.push(new D.Paragraph({
+              indent: { left: 180 },
+              spacing: { before: 0, after: i < verseLines.length - 1 ? 20 : 0 },
+              border: { left: { style: D.BorderStyle.SINGLE, size: 14, color: grn, space: 8 } },
+              children: [new D.TextRun({ text: line, italics: true, size: 17, color: '222222', font: 'Cambria' })]
+            }));
+          });
+          children.push(p(sheet.verseRef, { align: D.AlignmentType.RIGHT, italic: true, size: 14, color: light, before: 20, after: 80 }));
+
+          // Thin rule
+          children.push(new D.Paragraph({ spacing: { before: 0, after: 80 }, border: { bottom: { style: D.BorderStyle.SINGLE, size: 4, color: 'aaaaaa' } }, children: [] }));
+
+          // Notices
+          sheet.notices.forEach(n => {
+            children.push(p(n.title, { bold: true, size: 16, color: grn, after: 30, borderBottom: 4, borderColor: 'dddddd' }));
+            children.push(p(n.body, { size: 15, color: '444444', after: 80 }));
+          });
+
+          return children;
+        }
+
+        function buildWeekAheadChildren() {
+          const children = [];
+          children.push(p('THE WEEK AHEAD', { align: D.AlignmentType.CENTER, bold: true, size: 18, after: 20 }));
+          children.push(p('God Willing',    { align: D.AlignmentType.CENTER, italic: true, size: 13, color: light, after: 60 }));
+          sheet.days.forEach(day => {
+            children.push(p(day.heading, { bold: true, size: 15, after: 20, before: 60 }));
+            day.events.forEach(ev => {
+              children.push(new D.Paragraph({
+                indent: { left: 120 },
+                spacing: { before: 0, after: 24 },
+                children: [
+                  new D.TextRun({ text: (ev.time || '') + ' ', bold: true, size: 14, color: '333333', font: 'Cambria' }),
+                  new D.TextRun({ text: ev.desc || '', size: 14, color: muted, font: 'Cambria' }),
+                ]
+              }));
+            });
+          });
+          return children;
+        }
+
+        const weekBoxBorder = { style: D.BorderStyle.SINGLE, size: 6, color: 'bbbbbb' };
+        const weekBoxBorders = { top: weekBoxBorder, bottom: weekBoxBorder, left: weekBoxBorder, right: weekBoxBorder };
+
+        function makeHalfTable() {
+          return new D.Table({
+            width: { size: 7600, type: D.WidthType.DXA },
+            columnWidths: [3700, 200, 3700],
+            borders: { top: nb, bottom: nb, left: nb, right: nb, insideH: nb, insideV: nb },
+            rows: [new D.TableRow({ children: [
+              new D.TableCell({
+                width: { size: 3700, type: D.WidthType.DXA },
+                borders: noBorders,
+                margins: { top: 0, bottom: 0, left: 0, right: 80 },
+                children: buildHalf(),
+              }),
+              new D.TableCell({
+                width: { size: 200, type: D.WidthType.DXA },
+                borders: noBorders,
+                children: [new D.Paragraph({ children: [] })],
+              }),
+              new D.TableCell({
+                width: { size: 3700, type: D.WidthType.DXA },
+                borders: noBorders,
+                margins: { top: 0, bottom: 0, left: 80, right: 0 },
+                children: [
+                  new D.Table({
+                    width: { size: 3700, type: D.WidthType.DXA },
+                    columnWidths: [3700],
+                    borders: { top: weekBoxBorder, bottom: weekBoxBorder, left: weekBoxBorder, right: weekBoxBorder, insideH: nb, insideV: nb },
+                    rows: [new D.TableRow({ children: [
+                      new D.TableCell({
+                        width: { size: 3700, type: D.WidthType.DXA },
+                        borders: weekBoxBorders,
+                        margins: { top: 100, bottom: 100, left: 120, right: 120 },
+                        children: buildWeekAheadChildren(),
+                      })
+                    ]})]
+                  })
+                ],
+              }),
+            ]})]
+          });
+        }
+
+        // Outer page table: two halves + dashed divider
+        const dashBorder = { style: D.BorderStyle.DASHED, size: 6, color: '999999' };
+        const doc = new D.Document({
+          sections: [{
+            properties: {
+              page: {
+                // A4 landscape in DXA: width=16838, height=11906
+                size: { width: 16838, height: 11906, orientation: D.PageOrientation.LANDSCAPE },
+                margin: { top: 454, bottom: 340, left: 454, right: 454 },
+              }
+            },
+            children: [
+              new D.Table({
+                width: { size: 15930, type: D.WidthType.DXA },
+                columnWidths: [7600, 330, 7600],
+                borders: { top: nb, bottom: nb, left: nb, right: nb, insideH: nb, insideV: nb },
+                rows: [new D.TableRow({ children: [
+                  new D.TableCell({ width: { size: 7600, type: D.WidthType.DXA }, borders: noBorders, verticalAlign: D.VerticalAlign.TOP, children: [makeHalfTable()] }),
+                  new D.TableCell({ width: { size: 330,  type: D.WidthType.DXA }, borders: { top: nb, bottom: nb, left: dashBorder, right: dashBorder }, verticalAlign: D.VerticalAlign.TOP, children: [new D.Paragraph({ children: [] })] }),
+                  new D.TableCell({ width: { size: 7600, type: D.WidthType.DXA }, borders: noBorders, verticalAlign: D.VerticalAlign.TOP, children: [makeHalfTable()] }),
+                ]})]
+              })
+            ]
+          }]
+        });
+
+        D.Packer.toBlob(doc).then(blob => {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'notice_sheet_' + sheet.date.replace(/\s+/g, '_') + '.docx';
+          a.click();
+          URL.revokeObjectURL(url);
+          wordStatus.value = 'Downloaded!';
+          wordStatusError.value = false;
+          setTimeout(() => { wordStatus.value = ''; }, 3000);
+        });
+
+      } catch (err) {
+        wordStatus.value = 'Error: ' + err.message;
+        wordStatusError.value = true;
+        console.error(err);
+      }
+    }
+
+    return {
+      sheetOuter, sheetStyle,
+      activeTab, tabs, detailFields,
+      sheet,
+      wordStatus, wordStatusError,
+      addDay, removeDay, addEvent, removeEvent,
+      addNotice, removeNotice,
+      doPrint, doWord,
+    };
+  }
+}).mount('#app');
 </script>
 </body>
 </html>
